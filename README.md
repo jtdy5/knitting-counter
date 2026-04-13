@@ -77,6 +77,17 @@ Running Flutter in Codespaces makes it a bit difficult to run the app in a mobil
 
 If you're using Chrome or another Chromium-based browser, you can open DevTools like [this](https://developer.chrome.com/docs/devtools/open/) and emulate a device like [this](https://developer.chrome.com/docs/devtools/device-mode/). It'll be pretty similar for other browsers like Safari and Firefox.
 
+## Codemagic support
+
+This repository is configured for Codemagic CI with `codemagic.yaml` at the project root.
+
+It includes two workflows:
+
+- `android-build` — installs dependencies, runs `flutter analyze`, runs tests, and builds a release Android APK
+- `ios-build` — installs dependencies, runs `flutter analyze`, runs tests, and builds an iOS app bundle with `--no-codesign`
+
+To use Codemagic, add this repository to your Codemagic account and select the workflow you want to run.
+
 ## Codespaces Usage
 
 ### Managing your codespace

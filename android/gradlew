@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+set -e
+
+DIR="$(cd "$(dirname "$0")" && pwd)"
+EXECUTABLE="${DIR}/gradle/wrapper/gradle-wrapper.jar"
+
+if [ -f "$EXECUTABLE" ]; then
+  exec java -jar "$EXECUTABLE" "$@"
+fi
+
+if command -v gradle >/dev/null 2>&1; then
+  exec gradle "$@"
+fi
+
+echo "Gradle wrapper jar not found and gradle is not installed."
+exit 1

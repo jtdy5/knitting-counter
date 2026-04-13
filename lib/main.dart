@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+// import 'package:flutter_pdfview/flutter_pdfview.dart'; // Uncomment if using PDFView
 
 void main() {
   runApp(const MyApp());
@@ -7,109 +9,281 @@ void main() {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: 'Knit app',
       theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // Try running your application with "flutter run". You'll see the
-        // application has a blue toolbar. Then, without quitting the app, try
-        // changing the primarySwatch below to Colors.green and then invoke
-        // "hot reload" (press "r" in the console where you ran "flutter run",
-        // or simply save your changes to "hot reload" in a Flutter IDE).
-        // Notice that the counter didn't reset back to zero; the application
-        // is not restarted.
         primarySwatch: Colors.blue,
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      home: const MyHomePage(title: 'Knit app Home Page'),
     );
   }
 }
 
 class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
   final String title;
+
+  const MyHomePage({super.key, required this.title});
 
   @override
   State<MyHomePage> createState() => _MyHomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+// Sample projects list
+List<Project> projects = [];
 
-  void _incrementCounter() {
+class _MyHomePageState extends State<MyHomePage> {
+  final TextEditingController _projectNameController = TextEditingController();
+
+  void addProject(String name) {
+    final newProject = Project(
+      id: DateTime.now().toString(),
+      name: name,
+    );
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      projects.add(newProject);
     });
   }
 
   @override
+  void dispose() {
+    _projectNameController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
     return Scaffold(
       appBar: AppBar(
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
         title: Text(widget.title),
       ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Invoke "debug painting" (press "p" in the console, choose the
-          // "Toggle Debug Paint" action from the Flutter Inspector in Android
-          // Studio, or the "Toggle Debug Paint" command in Visual Studio Code)
-          // to see the wireframe for each widget.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            const Text(
-              'You have pushed the button this many times:',
+      body: ListView.builder(
+        itemCount: projects.length,
+        itemBuilder: (context, index) {
+          final project = projects[index];
+          return ListTile(
+            title: Text(project.name),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ProjectScreen(project: project),
+                ),
+              );
+            },
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () async {
+          // Show dialog to input project name
+          await showDialog(
+            context: context,
+            builder: (_) => AlertDialog(
+              title: const Text('New Project'),
+              content: TextField(
+                controller: _projectNameController,
+                decoration: const InputDecoration(hintText: 'Enter project name'),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                  },
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    if (_projectNameController.text.isNotEmpty) {
+                      addProject(_projectNameController.text);
+                      _projectNameController.clear();
+                      Navigator.pop(context);
+                    }
+                  },
+                  child: const Text('Add'),
+                ),
+              ],
             ),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+          );
+        },
+        tooltip: 'Add Project',
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+}
+
+class ProjectScreen extends StatefulWidget {
+  final Project project;
+
+  const ProjectScreen({super.key, required this.project});
+
+  @override
+  State<ProjectScreen> createState() => _ProjectScreenState();
+}
+
+class _ProjectScreenState extends State<ProjectScreen> {
+  late final TextEditingController _notesController;
+
+  @override
+  void initState() {
+    super.initState();
+    _notesController = TextEditingController(text: widget.project.notes);
+  }
+
+  @override
+  void dispose() {
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  void _incrementRow() {
+    setState(() {
+      widget.project.currentRow++;
+      checkReminders(widget.project);
+    });
+  }
+
+  void _decrementRow() {
+    setState(() {
+      if (widget.project.currentRow > 0) {
+        widget.project.currentRow--;
+      }
+    });
+  }
+
+  Future<void> _pickPdf() async {
+    await pickPdf(widget.project);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.project.name)),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            Text("Working on ${widget.project.name}"),
+            const SizedBox(height: 20),
+            // Row display
+            Row(
+              children: [
+                Text(
+                  "Row ${widget.project.currentRow} / ${widget.project.targetRows}",
+                  style: const TextStyle(fontSize: 24),
+                ),
+                const SizedBox(width: 20),
+                IconButton(
+                  icon: const Icon(Icons.remove),
+                  onPressed: _decrementRow,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add),
+                  onPressed: _incrementRow,
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: _pickPdf,
+              child: const Text('Pick PDF'),
+            ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: widget.project.pdfPaths.length,
+                itemBuilder: (context, index) {
+                  final path = widget.project.pdfPaths[index];
+                  // Use a PDF viewer widget here if you like
+                  return ListTile(
+                    title: Text('PDF ${index + 1}'),
+                    subtitle: Text(path),
+                    onTap: () {
+                      // Implement PDF viewing if needed
+                    },
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _notesController,
+              maxLines: 6,
+              onChanged: (value) {
+                widget.project.notes = value;
+              },
+              decoration: const InputDecoration(
+                labelText: "Project Notes",
+                border: OutlineInputBorder(),
+              ),
             ),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ), // This trailing comma makes auto-formatting nicer for build methods.
     );
   }
+}
+
+void checkReminders(Project project) {
+  for (var reminder in project.reminders) {
+    if (!reminder.triggered && reminder.rowNumber == project.currentRow) {
+      reminder.triggered = true;
+      print("Reminder: ${reminder.message}");
+      // Show notification or dialog
+    }
+  }
+}
+
+void addReminder(Project project, int row, String message) {
+  project.reminders.add(RowReminder(rowNumber: row, message: message));
+}
+
+// PDF picker
+Future<void> pickPdf(Project project) async {
+  final result = await FilePicker.platform.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: ['pdf'],
+  );
+  if (result != null) {
+    project.pdfPaths.add(result.files.single.path!);
+  }
+}
+
+// Models
+class Project {
+  final String id;
+  String name;
+
+  int currentRow;
+  int targetRows;
+
+  List<RowReminder> reminders;
+  List<String> pdfPaths;
+
+  String notes;
+
+  Project({
+    required this.id,
+    required this.name,
+    this.currentRow = 0,
+    this.targetRows = 0,
+    List<RowReminder>? reminders,
+    List<String>? pdfPaths,
+    this.notes = "",
+  })  : reminders = reminders ?? [],
+        pdfPaths = pdfPaths ?? [];
+}
+
+class RowReminder {
+  final int rowNumber;
+  final String message;
+  bool triggered;
+
+  RowReminder({
+    required this.rowNumber,
+    required this.message,
+    this.triggered = false,
+  });
 }
